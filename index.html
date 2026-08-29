@@ -1,0 +1,1284 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tételes ház-költségbecslő v0.1</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#EEF1F4;
+  --surface:#FFFFFF;
+  --ink:#101A24;
+  --muted:#61707E;
+  --line:#CBD5DD;
+  --line-strong:#9FB0BE;
+  --kek:#1A4E75;
+  --kek-halvany:#E3EDF4;
+  --jel:#A8681A;
+  --jel-halvany:#FAF0DE;
+  --zold:#2F6B4F;
+  --zold-halvany:#E4EFE9;
+  --mono:"IBM Plex Mono",ui-monospace,"SF Mono","Cascadia Mono",Menlo,Consolas,monospace;
+  --sans:"Instrument Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;
+  --r:3px;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{
+  margin:0; background:var(--paper); color:var(--ink);
+  font-family:var(--sans); font-size:15px; line-height:1.55;
+  background-image:
+    linear-gradient(rgba(26,78,117,.045) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(26,78,117,.045) 1px,transparent 1px);
+  background-size:28px 28px;
+}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px 80px}
+
+/* ---------- tipográfia ---------- */
+h1,h2,h3{margin:0;font-weight:600;letter-spacing:-.01em}
+.eyebrow{
+  font-family:var(--mono);font-size:11px;font-weight:500;
+  letter-spacing:.14em;text-transform:uppercase;color:var(--kek);
+}
+.num{font-family:var(--mono);font-variant-numeric:tabular-nums;font-feature-settings:"tnum"}
+.mut{color:var(--muted)}
+small{font-size:12.5px;line-height:1.45}
+
+/* ---------- fejléc ---------- */
+header.fo{padding:34px 0 26px;border-bottom:2px solid var(--ink)}
+header.fo .sor{display:flex;flex-wrap:wrap;gap:18px;align-items:flex-end;justify-content:space-between}
+header.fo h1{
+  font-family:var(--mono);font-size:clamp(24px,3.4vw,38px);font-weight:600;
+  letter-spacing:-.03em;line-height:1.05;margin-top:8px;
+}
+header.fo h1 span{color:var(--kek)}
+.meta{display:flex;flex-wrap:wrap;gap:8px 26px;margin-top:14px}
+.meta label{display:block;font-family:var(--mono);font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.meta input{
+  font-family:var(--sans);font-size:14px;color:var(--ink);
+  border:0;border-bottom:1px solid var(--line-strong);background:transparent;
+  padding:3px 0;min-width:190px;
+}
+.meta input:focus{outline:none;border-bottom-color:var(--kek);background:var(--kek-halvany)}
+.figyelmeztet{
+  margin-top:22px;padding:11px 14px;background:var(--jel-halvany);
+  border-left:3px solid var(--jel);font-size:13px;
+}
+
+/* ---------- elrendezés ---------- */
+.fo-racs{display:grid;grid-template-columns:1fr 348px;gap:34px;align-items:start;margin-top:30px}
+@media (max-width:960px){.fo-racs{grid-template-columns:1fr;gap:0}}
+
+/* ---------- vezérlők ---------- */
+.blokk{
+  background:var(--surface);border:1px solid var(--line);
+  margin-bottom:14px;border-radius:var(--r);
+}
+.blokk > summary{
+  list-style:none;cursor:pointer;padding:14px 18px;
+  display:flex;align-items:center;gap:12px;
+}
+.blokk > summary::-webkit-details-marker{display:none}
+.blokk > summary:focus-visible{outline:2px solid var(--kek);outline-offset:-2px}
+.lepes{
+  font-family:var(--mono);font-size:11px;font-weight:600;color:var(--kek);
+  background:var(--kek-halvany);padding:2px 7px;border-radius:2px;flex:none;
+}
+.blokk > summary h2{font-size:15.5px;flex:1}
+.nyil{color:var(--line-strong);font-family:var(--mono);transition:transform .15s}
+.blokk[open] .nyil,.csoport[open] .nyil{transform:rotate(90deg)}
+.blokk-torzs{padding:2px 18px 20px;border-top:1px solid var(--line)}
+
+.mezo{margin-top:18px}
+.mezo:first-child{margin-top:14px}
+.mezo > label,.mezo > .cimke{
+  display:block;font-family:var(--mono);font-size:10.5px;letter-spacing:.1em;
+  text-transform:uppercase;color:var(--muted);margin-bottom:8px;
+}
+.sugo{font-size:12.5px;color:var(--muted);margin-top:7px;line-height:1.45}
+
+input[type=range]{width:100%;accent-color:var(--kek);height:22px}
+.csuszka-fej{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:2px}
+.csuszka-ertek{font-family:var(--mono);font-size:19px;font-weight:600}
+
+.opciok{display:grid;gap:7px}
+.opciok.ket{grid-template-columns:1fr 1fr}
+.opciok.harom{grid-template-columns:repeat(3,1fr)}
+@media (max-width:520px){.opciok.harom{grid-template-columns:1fr}}
+.opcio{
+  display:block;border:1px solid var(--line);border-radius:var(--r);
+  padding:9px 11px;cursor:pointer;background:var(--surface);
+}
+.opcio:hover{border-color:var(--line-strong)}
+.opcio input{position:absolute;opacity:0;width:0;height:0}
+.opcio .cim{font-weight:500;font-size:14px;display:block}
+.opcio .le{display:block;font-size:12px;color:var(--muted);margin-top:2px;line-height:1.4}
+.opcio:has(input:checked){border-color:var(--kek);background:var(--kek-halvany);box-shadow:inset 0 0 0 1px var(--kek)}
+.opcio:has(input:focus-visible){outline:2px solid var(--kek);outline-offset:2px}
+.opcio input:disabled ~ .cim{color:var(--line-strong)}
+.opcio:has(input:disabled){opacity:.45;cursor:not-allowed}
+
+.kapcsolo{
+  display:flex;align-items:center;gap:11px;padding:10px 0;
+  border-bottom:1px solid var(--line);cursor:pointer;
+}
+.kapcsolo:last-of-type{border-bottom:0}
+.kapcsolo input{width:17px;height:17px;accent-color:var(--kek);flex:none;margin:0}
+.kapcsolo .cim{flex:1;font-size:14px}
+.kapcsolo .ar{font-family:var(--mono);font-size:13px;color:var(--muted);white-space:nowrap}
+
+/* ---------- élő panel ---------- */
+.elo{position:sticky;top:16px}
+.elo-kartya{background:var(--ink);color:#fff;border-radius:var(--r);padding:20px 20px 18px}
+.elo-kartya .eyebrow{color:#8FB4CE}
+.fo-szam{font-family:var(--mono);font-size:34px;font-weight:600;letter-spacing:-.03em;line-height:1.05;margin-top:6px}
+.fo-szam .egys{font-size:17px;color:#9DB0BF;font-weight:400}
+
+/* mérőléc = a jelzés, hogy a válasz egy sáv */
+.merolec{margin:20px 0 4px}
+.merolec .sav{position:relative;height:9px;background:rgba(255,255,255,.14);border-radius:1px}
+.merolec .kitolt{position:absolute;inset:0;background:linear-gradient(90deg,rgba(143,180,206,.35),rgba(143,180,206,.75));border-radius:1px}
+.merolec .jel{position:absolute;top:-5px;bottom:-5px;width:2px;background:#F5C46B;left:calc(var(--poz) * 1%)}
+.merolec .rovatok{display:flex;justify-content:space-between;margin-top:9px;font-family:var(--mono);font-size:11.5px;color:#9DB0BF}
+.merolec .rovatok b{display:block;color:#fff;font-weight:500;font-size:13px}
+.merolec .rovatok div:nth-child(2){text-align:center;color:#F5C46B}
+.merolec .rovatok div:nth-child(2) b{color:#F5C46B}
+.merolec .rovatok div:last-child{text-align:right}
+
+.kpi-racs{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:rgba(255,255,255,.14);margin-top:20px;border-radius:2px;overflow:hidden}
+.kpi{background:var(--ink);padding:11px 12px}
+.kpi .c{font-family:var(--mono);font-size:9.5px;letter-spacing:.1em;text-transform:uppercase;color:#8FA3B3;line-height:1.3}
+.kpi .e{font-family:var(--mono);font-size:17px;font-weight:600;margin-top:3px}
+.kpi .m{font-size:11.5px;color:#9DB0BF;line-height:1.3}
+
+.valto{display:flex;gap:1px;background:var(--line);border-radius:2px;overflow:hidden;margin-top:14px}
+.valto label{flex:1;text-align:center;padding:8px;background:var(--surface);cursor:pointer;font-family:var(--mono);font-size:11.5px;letter-spacing:.06em;text-transform:uppercase}
+.valto label:has(input:checked){background:var(--kek);color:#fff}
+.valto input{position:absolute;opacity:0;width:0;height:0}
+.gomb{
+  display:block;width:100%;margin-top:10px;padding:11px;
+  font-family:var(--mono);font-size:12px;letter-spacing:.08em;text-transform:uppercase;
+  background:var(--surface);color:var(--ink);border:1px solid var(--line-strong);
+  border-radius:var(--r);cursor:pointer;
+}
+.gomb:hover{background:var(--kek);color:#fff;border-color:var(--kek)}
+
+/* ---------- riport ---------- */
+.riport{margin-top:44px;border-top:2px solid var(--ink);padding-top:30px}
+.szekcio{margin-top:34px}
+.szekcio > h2{font-size:19px;margin-top:6px}
+.szekcio > .leiras{color:var(--muted);font-size:13.5px;margin:6px 0 16px;max-width:70ch}
+.kartya{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:20px}
+
+/* költségmegoszlás */
+.oszlop-sor{display:grid;grid-template-columns:34px 1fr 96px 62px;gap:11px;align-items:center;padding:6px 0;font-size:13.5px}
+.oszlop-sor .kod{font-family:var(--mono);font-size:11.5px;color:var(--kek)}
+.oszlop-sor .nev-sav{min-width:0}
+.oszlop-sor .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:3px}
+.oszlop-sor .rud{height:7px;background:var(--kek-halvany);border-radius:1px;overflow:hidden}
+.oszlop-sor .rud i{display:block;height:100%;background:var(--kek)}
+.oszlop-sor .osszeg{font-family:var(--mono);font-size:13px;text-align:right;font-variant-numeric:tabular-nums}
+.oszlop-sor .szaz{font-family:var(--mono);font-size:12px;color:var(--muted);text-align:right}
+
+/* hasábos összehasonlítás */
+.hasabok{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+@media (max-width:700px){.hasabok{grid-template-columns:1fr}}
+.hasab{border:1px solid var(--line);border-radius:var(--r);padding:16px;background:var(--surface);position:relative}
+.hasab.aktiv{border-color:var(--kek);box-shadow:inset 0 0 0 1px var(--kek);background:var(--kek-halvany)}
+.hasab .jelzo{position:absolute;top:-9px;left:14px;background:var(--kek);color:#fff;font-family:var(--mono);font-size:9.5px;letter-spacing:.1em;text-transform:uppercase;padding:2px 7px;border-radius:2px}
+.hasab h3{font-size:14.5px}
+.hasab .fo{font-family:var(--mono);font-size:23px;font-weight:600;margin-top:9px;letter-spacing:-.02em}
+.hasab .alsor{font-family:var(--mono);font-size:12px;color:var(--muted);margin-top:3px}
+.hasab .kul{font-family:var(--mono);font-size:12.5px;margin-top:10px;padding-top:9px;border-top:1px solid var(--line)}
+.hasab .kul b{font-weight:600}
+.pozitiv{color:var(--zold)} .negativ{color:var(--jel)}
+
+/* ütemterv */
+.utem{display:flex;height:44px;border-radius:2px;overflow:hidden;border:1px solid var(--line)}
+.utem div{display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:12px;color:#fff;text-align:center;padding:0 4px}
+.utem .f1{background:#1A4E75} .utem .f2{background:#3F7BA3} .utem .f3{background:#7FA9C4;color:var(--ink)}
+.utem-cim{display:flex;justify-content:space-between;margin-top:8px;font-size:12.5px;color:var(--muted);gap:10px}
+.utem-cim span{flex:1}
+.utem-cim span:nth-child(2){text-align:center} .utem-cim span:last-child{text-align:right}
+
+/* tételes lista */
+.csoport{border:1px solid var(--line);border-radius:var(--r);background:var(--surface);margin-bottom:10px}
+.csoport > summary{
+  list-style:none;cursor:pointer;padding:13px 16px;display:grid;
+  grid-template-columns:14px 1fr auto auto;gap:12px;align-items:center;
+}
+.csoport > summary::-webkit-details-marker{display:none}
+.csoport > summary:focus-visible{outline:2px solid var(--kek);outline-offset:-2px}
+.csoport .cs-nev{font-family:var(--mono);font-size:12px;letter-spacing:.07em;text-transform:uppercase}
+.csoport .cs-osszeg{font-family:var(--mono);font-weight:600;font-size:14px}
+.csoport .cs-szaz{font-family:var(--mono);font-size:12px;color:var(--muted);min-width:44px;text-align:right}
+.tabla{width:100%;border-collapse:collapse;font-size:13px}
+.tabla th{
+  font-family:var(--mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;
+  color:var(--muted);text-align:left;font-weight:500;padding:8px 16px;border-top:1px solid var(--line);
+}
+.tabla td{padding:8px 16px;border-top:1px solid #EAEFF3;vertical-align:top}
+.tabla .r{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+.tabla .kod{font-family:var(--mono);font-size:11.5px;color:var(--kek)}
+.tabla .magy{font-size:12px;color:var(--muted);line-height:1.4;margin-top:2px}
+.tabla tr.kikapcsolt td{color:var(--line-strong)}
+.tabla tr.kikapcsolt .magy{color:var(--line-strong)}
+
+/* forrás-csipek: minden szám mögött ott a forrása */
+.csip{
+  display:inline-block;font-family:var(--mono);font-size:9.5px;letter-spacing:.06em;
+  text-transform:uppercase;padding:1px 5px;border-radius:2px;white-space:nowrap;vertical-align:1px;
+}
+.csip.szamitott{background:var(--zold-halvany);color:var(--zold)}
+.csip.atlag{background:var(--jel-halvany);color:var(--jel)}
+.csip.bemenet{background:var(--kek-halvany);color:var(--kek)}
+.csip.kizart{background:#F0F2F4;color:var(--line-strong)}
+
+/* feltételezések */
+.felt{width:100%;border-collapse:collapse;font-size:13.5px}
+.felt th{text-align:left;padding:9px 0;width:210px;vertical-align:top;font-weight:500;color:var(--kek);border-top:1px solid var(--line)}
+.felt td{padding:9px 0;border-top:1px solid var(--line);vertical-align:top}
+.felt tr:first-child th,.felt tr:first-child td{border-top:0}
+.parok{display:grid;grid-template-columns:repeat(auto-fill,minmax(215px,1fr));gap:2px 22px}
+.par{display:flex;justify-content:space-between;gap:10px;padding:3px 0;font-size:13px;border-bottom:1px dotted var(--line)}
+.par span:last-child{font-family:var(--mono);text-align:right}
+
+.kizar{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
+.kizar div{border-left:2px solid var(--jel);padding-left:11px}
+.kizar h3{font-size:13px;font-family:var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--jel)}
+.kizar p{margin:4px 0 0;font-size:13px;color:var(--muted);line-height:1.45}
+
+footer{margin-top:46px;padding-top:18px;border-top:1px solid var(--line);font-size:12.5px;color:var(--muted)}
+
+/* mobil ragadós sáv */
+.mobilsav{display:none}
+@media (max-width:960px){
+  .elo{position:static;margin-bottom:18px}
+  .mobilsav{
+    display:flex;position:fixed;left:0;right:0;bottom:0;z-index:40;
+    background:var(--ink);color:#fff;padding:10px 18px;align-items:center;
+    justify-content:space-between;gap:12px;box-shadow:0 -3px 14px rgba(0,0,0,.2);
+  }
+  .mobilsav .c{font-family:var(--mono);font-size:9.5px;letter-spacing:.1em;text-transform:uppercase;color:#8FA3B3}
+  .mobilsav .e{font-family:var(--mono);font-size:19px;font-weight:600}
+  .mobilsav .s{font-family:var(--mono);font-size:11px;color:#9DB0BF}
+  body{padding-bottom:64px}
+}
+
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+@media print{
+  body{background:#fff;padding:0;font-size:10.5pt}
+  .wrap{max-width:100%;padding:0}
+  .vezerlok,.elo,.mobilsav,.gomb,.valto{display:none!important}
+  .fo-racs{display:block}
+  .riport{margin-top:14px;border-top:0}
+  .kartya,.csoport,.hasab{break-inside:avoid;border-color:#bbb}
+  .szekcio{break-inside:avoid-page}
+  header.fo{padding-top:0}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="fo">
+  <div class="sor">
+    <div>
+      <div class="eyebrow">Tételes ház-költségbecslő &nbsp;·&nbsp; v0.1 &nbsp;·&nbsp; nulladik fázis</div>
+      <h1>21 munkanem.<br>Minden szám mögött <span>ott a forrása.</span></h1>
+    </div>
+    <div class="meta">
+      <div><label for="i-projekt">Projekt megnevezése</label><input id="i-projekt" value="Családi ház — előzetes költségbecslés"></div>
+      <div><label for="i-keszito">Készítette</label><input id="i-keszito" value="Major Csaba"></div>
+      <div><label for="i-datum">Dátum</label><input id="i-datum" type="date"></div>
+    </div>
+  </div>
+  <div class="figyelmeztet">
+    <b>Ez becslés, nem ajánlat és nem költségvetés.</b> A fajlagos árak tapasztalati nagyságrendi
+    becslések, nem valós ajánlatokból származnak. Konkrét tervdokumentáció nélkül a reális
+    pontosság ±20–25%, ezért az eszköz mindig sávot ad, soha nem egyetlen számot.
+  </div>
+</header>
+
+<div class="fo-racs">
+
+  <!-- ================= VEZÉRLŐK ================= -->
+  <div class="vezerlok">
+
+    <details class="blokk" open>
+      <summary><span class="lepes">1</span><h2>Alapadatok</h2><span class="nyil">›</span></summary>
+      <div class="blokk-torzs">
+        <div class="mezo">
+          <div class="csuszka-fej">
+            <label for="i-terulet" style="margin:0">Hasznos alapterület</label>
+            <span class="csuszka-ertek"><span id="ki-terulet">120</span> m²</span>
+          </div>
+          <input type="range" id="i-terulet" min="60" max="300" step="5" value="120">
+          <div class="sugo">Hasznos, nem bruttó alapterület. A pince és a garázs nem tartozik bele, azokat külön adod meg.</div>
+        </div>
+
+        <div class="mezo">
+          <div class="cimke">Szintszám</div>
+          <div class="opciok harom" id="i-szintszam"></div>
+        </div>
+
+        <div class="mezo">
+          <div class="cimke">Régió — munkadíj-szint</div>
+          <div class="opciok harom" id="i-regio"></div>
+          <div class="sugo">Az anyagár országosan lényegében azonos, csak a munkadíj tér el. A szorzó ezért csak a tétel munkadíj-hányadára hat.</div>
+        </div>
+      </div>
+    </details>
+
+    <details class="blokk" open>
+      <summary><span class="lepes">2</span><h2>Szerkezet</h2><span class="nyil">›</span></summary>
+      <div class="blokk-torzs">
+        <div class="mezo">
+          <div class="cimke">Szerkezeti rendszer</div>
+          <div class="opciok harom" id="i-szerkezet"></div>
+          <div class="sugo">A választás nem csak a falazatot módosítja: hat a födémre, a hőszigetelés vastagságára, az alapozás terhelésére, a villanyszerelés technológiájára és a kivitelezési időre is.</div>
+        </div>
+        <div class="mezo">
+          <div class="cimke">Tetőforma</div>
+          <div class="opciok ket" id="i-tetoforma"></div>
+          <div class="sugo" id="teto-sugo"></div>
+        </div>
+        <div class="mezo">
+          <div class="cimke">Alaprajzi bonyolultság</div>
+          <div class="opciok harom" id="i-alaprajz"></div>
+          <div class="sugo">Két azonos alapterületű ház között ez 10%+ különbséget okoz. A laikus építtető erről soha nem hall.</div>
+        </div>
+        <div class="mezo">
+          <div class="cimke">Pinceszint</div>
+          <div class="opciok harom" id="i-pince"></div>
+          <div class="sugo">A pince a ház legdrágább m²-e. A pincealapterületet a földszinti beépített területből számoljuk.</div>
+        </div>
+      </div>
+    </details>
+
+    <details class="blokk" open>
+      <summary><span class="lepes">3</span><h2>Készültségi szint</h2><span class="nyil">›</span></summary>
+      <div class="blokk-torzs">
+        <div class="mezo">
+          <div class="cimke">Kivitelezési szint</div>
+          <div class="opciok" id="i-szint"></div>
+          <div class="sugo">Magyarországon nincs jogilag rögzített definíciója a „szerkezetkész” vagy „emelt szerkezetkész” fogalmának. Két kivitelező két különböző dolgot ért alatta. Ezért itt ki van írva, mi van benne.</div>
+        </div>
+        <div class="mezo">
+          <div class="cimke">Kivitelezés módja</div>
+          <div class="opciok ket" id="i-mod"></div>
+        </div>
+      </div>
+    </details>
+
+    <details class="blokk" open>
+      <summary><span class="lepes">4</span><h2>Gépészet és minőség</h2><span class="nyil">›</span></summary>
+      <div class="blokk-torzs">
+        <div class="mezo">
+          <div class="cimke">Fűtési rendszer</div>
+          <div class="opciok ket" id="i-futes"></div>
+          <div class="sugo">Ez a legnagyobb szórású gépészeti döntés. Nemcsak a fűtés tételét mozgatja, hanem azt is, kell-e gázbekötés.</div>
+        </div>
+        <div class="mezo">
+          <div class="cimke">Belső minőségi szint</div>
+          <div class="opciok harom" id="i-minoseg"></div>
+          <div class="sugo">Csak a befejező munkanemekre hat (nyílászáró, gépészet, villany, burkolat, ajtó, festés). A szerkezeti tételekre nem: egy alap az alap.</div>
+        </div>
+      </div>
+    </details>
+
+    <details class="blokk">
+      <summary><span class="lepes">5</span><h2>Extrák</h2><span class="nyil">›</span></summary>
+      <div class="blokk-torzs">
+        <div class="mezo">
+          <div class="csuszka-fej">
+            <label for="i-garazs" style="margin:0">Beépített garázs</label>
+            <span class="csuszka-ertek"><span id="ki-garazs">0</span> m²</span>
+          </div>
+          <input type="range" id="i-garazs" min="0" max="50" step="2" value="0">
+        </div>
+        <div class="mezo">
+          <div class="csuszka-fej">
+            <label for="i-terasz" style="margin:0">Fedett terasz</label>
+            <span class="csuszka-ertek"><span id="ki-terasz">0</span> m²</span>
+          </div>
+          <input type="range" id="i-terasz" min="0" max="40" step="2" value="0">
+        </div>
+        <div class="mezo">
+          <div class="cimke">Kiegészítő rendszerek</div>
+          <div id="i-extrak"></div>
+        </div>
+      </div>
+    </details>
+
+    <details class="blokk">
+      <summary><span class="lepes">6</span><h2>Telek</h2><span class="nyil">›</span></summary>
+      <div class="blokk-torzs">
+        <div class="sugo" style="margin-top:14px">
+          Konkrét telek nélkül a bekötési és hatósági tételeket <b>országos átlaggal</b> számoljuk.
+          Ez a becslés legbizonytalanabb blokkja: egy közművesített belterületi és egy zártkerti telek
+          között tízszeres különbség is lehet a bekötési díjakban.
+        </div>
+        <div class="mezo">
+          <div class="cimke">Van közcsatorna a telek előtt?</div>
+          <div class="opciok ket" id="i-csatorna"></div>
+          <div class="sugo">Ha nincs, a csatornabekötés helyére egyedi szennyvízkezelés lép. Vagy-vagy, nem együtt.</div>
+        </div>
+        <div class="sugo" style="border-left:2px solid var(--line);padding-left:11px">
+          <b>Később ide kerül a telek-adatlap.</b> Cím, közmű-állapot, lejtés, talajmechanika alapján
+          az átlagértékek tételenként felülíródnak, és a riportban látszik majd, melyik szám átlag és melyik konkrét adat.
+        </div>
+      </div>
+    </details>
+  </div>
+
+  <!-- ================= ÉLŐ PANEL ================= -->
+  <aside class="elo">
+    <div class="elo-kartya">
+      <div class="eyebrow">Becsült teljes költség <span id="ki-afamod">bruttó</span></div>
+      <div class="fo-szam"><span id="ki-fo">—</span> <span class="egys">Ft</span></div>
+
+      <div class="merolec">
+        <div class="sav"><span class="kitolt"></span><span class="jel" id="ki-jel" style="--poz:44"></span></div>
+        <div class="rovatok">
+          <div>alsó<b id="ki-also">—</b></div>
+          <div>számított<b id="ki-kozep">—</b></div>
+          <div>felső<b id="ki-felso">—</b></div>
+        </div>
+      </div>
+
+      <div class="kpi-racs">
+        <div class="kpi"><div class="c">Fajlagos ár</div><div class="e" id="ki-fajlagos">—</div><div class="m">Ft/m² hasznos</div></div>
+        <div class="kpi"><div class="c">Kivitelezési idő</div><div class="e" id="ki-ido">—</div><div class="m" id="ki-ido-sav">—</div></div>
+        <div class="kpi"><div class="c">Ebből telek-érzékeny</div><div class="e" id="ki-telek">—</div><div class="m" id="ki-telek-szaz">—</div></div>
+        <div class="kpi"><div class="c">Építési munkák</div><div class="e" id="ki-epites">—</div><div class="m" id="ki-epites-szaz">—</div></div>
+      </div>
+    </div>
+
+    <div class="valto">
+      <label><input type="radio" name="afamod" value="brutto" checked>Bruttó</label>
+      <label><input type="radio" name="afamod" value="netto">Nettó</label>
+    </div>
+    <button class="gomb" id="g-nyomtat">Riport mentése PDF-be</button>
+  </aside>
+</div>
+
+<!-- ================= RIPORT ================= -->
+<div class="riport">
+  <div class="eyebrow">Riport</div>
+
+  <section class="szekcio">
+    <div class="eyebrow">01 — Költségmegoszlás</div>
+    <h2>Melyik munkanem mennyit visz</h2>
+    <p class="leiras">Csökkenő sorrendben, az építési munkák közvetlen költségén belül. A telek-érzékeny tételek külön blokkban vannak, mert azokra nem szoroz vállalkozói haszon.</p>
+    <div class="kartya" id="r-megoszlas"></div>
+  </section>
+
+  <section class="szekcio">
+    <div class="eyebrow">02 — Készültségi szintek</div>
+    <h2>Hol tartanál a három szinten</h2>
+    <p class="leiras">Ugyanez a ház, három különböző készültséggel. A telek-érzékeny tételek mindhárom esetben benne vannak, mert azok akkor is kellenek, ha csak szerkezetkészig építesz.</p>
+    <div class="hasabok" id="r-szintek"></div>
+  </section>
+
+  <section class="szekcio">
+    <div class="eyebrow">03 — Szerkezeti rendszer</div>
+    <h2>Ugyanez a ház három szerkezettel</h2>
+    <p class="leiras">Az összehasonlítás nem csak a falazatot cseréli: minden érintett munkanem újraszámolódik, a hőszigetelés vastagságától a villanyszerelés technológiájáig.</p>
+    <div class="hasabok" id="r-szerkezetek"></div>
+    <div class="figyelmeztet" style="margin-top:16px" id="r-szerkezet-megj"></div>
+  </section>
+
+  <section class="szekcio">
+    <div class="eyebrow">04 — Pénzigény időben</div>
+    <h2>Mikor kell mennyi pénz</h2>
+    <p class="leiras">Nagyságrendi eloszlás a kivitelezés három szakaszára. A hatósági eljárás és a közműbekötések átfutása ebben nincs benne.</p>
+    <div class="kartya">
+      <div class="utem" id="r-utem"></div>
+      <div class="utem-cim" id="r-utem-cim"></div>
+      <p class="sugo" id="r-utem-megj" style="margin-top:14px"></p>
+    </div>
+  </section>
+
+  <section class="szekcio">
+    <div class="eyebrow">05 — Tételes lista</div>
+    <h2>Mind a 21 munkanem és a telek-érzékeny blokk</h2>
+    <p class="leiras">Minden sorban ott a fajlagos ár, az összeg, és egy jelölés arról, honnan jön a szám. Kattints a csoportra a részletekért.</p>
+    <div id="r-tetelek"></div>
+  </section>
+
+  <section class="szekcio">
+    <div class="eyebrow">06 — Feltételezések</div>
+    <h2>Miből jött ki ez a szám</h2>
+    <p class="leiras">Ez nem lábjegyzet. A becslés akkor használható, ha ellenőrizhető, ezért itt minden bemenet és minden szorzó vissza van írva.</p>
+    <div class="kartya"><table class="felt" id="r-feltetelezesek"></table></div>
+  </section>
+
+  <section class="szekcio">
+    <div class="eyebrow">07 — Kizárások</div>
+    <h2>Amit a becslés kifejezetten nem tartalmaz</h2>
+    <p class="leiras">Ez a lista védi a becslés hitelességét. Ami itt szerepel, az a fenti számokban nincs benne.</p>
+    <div class="kartya"><div class="kizar" id="r-kizarasok"></div></div>
+  </section>
+
+  <footer>
+    <b>Következő lépés:</b> konkrét telek és tervdokumentáció birtokában a becslés ±10–12%-ra szűkíthető,
+    és tételes költségvetés készíthető belőle.<br>
+    Tételes ház-költségbecslő v0.1 · a fajlagos árak <span id="ki-arszinvonal"></span> szerinti tapasztalati becslések ·
+    <span id="ki-tetelszam"></span>
+  </footer>
+</div>
+</div>
+
+<div class="mobilsav">
+  <div><div class="c">Becsült teljes <span id="ki-afamod2">bruttó</span></div><div class="e"><span id="ki-fo2">—</span> Ft</div></div>
+  <div class="s" id="ki-sav2">—</div>
+</div>
+
+<script>
+"use strict";
+
+/* =========================================================================
+   GLOBÁLIS PARAMÉTEREK
+   ========================================================================= */
+const G = {
+  avk_haszon_szazalek: 12,
+  kockazati_tartalek_szazalek: 8,
+  afa_kulcs: 27,
+  afa_hatalyossag: "2026.08.29-i állapot — ellenőrizendő",
+  arszinvonal_datum: "2026. augusztus",
+  savszelesseg_also: 0.80,
+  savszelesseg_felso: 1.25,
+  alapido_honap: 12,
+  ido_sav_also: 0.83,
+  ido_sav_felso: 1.33,
+  pince_fajlagos: 285000,      // 220 000 – 350 000
+  garazs_fajlagos: 180000,
+  terasz_fajlagos: 90000
+};
+
+/* =========================================================================
+   MUNKANEMEK  (4. és 3.2 és 6.1–6.4 fejezet)
+   ========================================================================= */
+const M = [
+  {id:"M01",nev:"Építéshelyi költségek, felvonulás",also:12000,ertek:16000,felso:22000,anyag:0.40,
+   szerk:{tegla:1.00,konnyu:0.80,vasbeton:1.20},szint:{fsz:1.00,tetoter:1.08,emelet:1.15},teto:{nyereg:1.00,lapos:1.00},
+   minoseg:false,alaprajz:true,arany:{szerkezetkesz:1,emelt:1,kulcsrakesz:1},
+   magy:"Konténer, ideiglenes áram és víz, állványozás, daru, közlekedés, takarítás."},
+
+  {id:"M02",nev:"Földmunka, előkészítés",also:8000,ertek:11000,felso:16000,anyag:0.20,
+   szerk:{tegla:1.00,konnyu:1.00,vasbeton:1.00},szint:{fsz:1.00,tetoter:0.72,emelet:0.60},teto:{nyereg:1.00,lapos:1.00},
+   minoseg:false,alaprajz:true,arany:{szerkezetkesz:1,emelt:1,kulcsrakesz:1},
+   magy:"Humuszleszedés, munkagödör, visszatöltés. Nem tartalmaz tereprendezést, támfalat, cölöpözést."},
+
+  {id:"M03",nev:"Alapozás, talajnedvesség elleni szigetelés",also:40000,ertek:48000,felso:62000,anyag:0.55,
+   szerk:{tegla:1.00,konnyu:0.90,vasbeton:1.10},szint:{fsz:1.00,tetoter:0.72,emelet:0.60},teto:{nyereg:1.00,lapos:1.00},
+   minoseg:false,alaprajz:true,arany:{szerkezetkesz:1,emelt:1,kulcsrakesz:1},
+   magy:"Sávalap vagy lemezalap, aljzatbeton, talajnedvesség elleni szigetelés."},
+
+  {id:"M04",nev:"Falazat / teherhordó szerkezet",also:42000,ertek:50000,felso:65000,anyag:0.55,
+   szerk:{tegla:1.00,konnyu:1.05,vasbeton:1.35},szint:{fsz:1.00,tetoter:1.03,emelet:1.05},teto:{nyereg:1.00,lapos:1.00},
+   minoseg:false,alaprajz:true,arany:{szerkezetkesz:1,emelt:1,kulcsrakesz:1},
+   magy:"Teherhordó falak, koszorúk, áthidalók, pillérek. Könnyűszerkezetnél a hőszigetelés és a belső gipszkarton is ebben van."},
+
+  {id:"M05",nev:"Födém(ek)",also:22000,ertek:28000,felso:38000,anyag:0.60,
+   szerk:{tegla:1.00,konnyu:0.55,vasbeton:1.15},szint:{fsz:1.00,tetoter:1.25,emelet:1.65},teto:{nyereg:1.00,lapos:1.20},
+   minoseg:false,alaprajz:true,arany:{szerkezetkesz:1,emelt:1,kulcsrakesz:1},
+   magy:"Közbenső és zárófödém. Több szintnél halmozódik. Lapostetőnél a zárófödém teherhordó vasbeton lemez."},
+
+  {id:"M07",nev:"Tetőszerkezet",also:22000,ertek:28000,felso:36000,anyag:0.55,
+   szerk:{tegla:1.00,konnyu:0.90,vasbeton:1.00},szint:{fsz:1.00,tetoter:0.85,emelet:0.60},teto:{nyereg:1.00,lapos:0.45},
+   minoseg:false,alaprajz:true,arany:{szerkezetkesz:1,emelt:1,kulcsrakesz:1},
+   magy:"Ácsszerkezet vagy előregyártott rácsostartó. Lapostetőnél nincs ácsszerkezet, csak lejtésképzés."},
+
+  {id:"M08",nev:"Héjazat, tetőfedés",also:20000,ertek:26000,felso:34000,anyag:0.60,
+   szerk:{tegla:1.00,konnyu:1.00,vasbeton:1.00},szint:{fsz:1.00,tetoter:0.85,emelet:0.60},teto:{nyereg:1.00,lapos:1.30},
+   minoseg:false,alaprajz:true,arany:{szerkezetkesz:1,emelt:1,kulcsrakesz:1},
+   magy:"Cserép vagy lemez, lécezés, alátétfólia. Lapostetőnél lejtésbeton és csapadékvíz elleni szigetelés."},
+
+  {id:"M09",nev:"Bádogos szerkezetek, csapadékvíz-elvezetés",also:7000,ertek:9000,felso:13000,anyag:0.50,
+   szerk:{tegla:1.00,konnyu:1.00,vasbeton:1.00},szint:{fsz:1.00,tetoter:0.85,emelet:0.70},teto:{nyereg:1.00,lapos:0.50},
+   minoseg:false,alaprajz:true,arany:{szerkezetkesz:1,emelt:1,kulcsrakesz:1},
+   magy:"Ereszcsatorna, lefolyó, szegélyek. Lapostetőnél összefolyók és attika-szegély."},
+
+  {id:"M10",nev:"Külső nyílászárók",also:38000,ertek:45000,felso:70000,anyag:0.80,
+   szerk:{tegla:1.00,konnyu:1.00,vasbeton:1.00},szint:{fsz:1.00,tetoter:1.00,emelet:1.00},teto:{nyereg:1.00,lapos:1.00},
+   minoseg:true,alaprajz:true,arany:{szerkezetkesz:0,emelt:1,kulcsrakesz:1},
+   magy:"Ablakok, bejárati ajtó, redőny vagy árnyékoló."},
+
+  {id:"M11",nev:"Homlokzati hőszigetelés + vakolat",also:24000,ertek:30000,felso:38000,anyag:0.50,
+   szerk:{tegla:1.00,konnyu:0.55,vasbeton:1.25},szint:{fsz:1.00,tetoter:0.95,emelet:0.90},teto:{nyereg:1.00,lapos:1.00},
+   minoseg:false,alaprajz:true,arany:{szerkezetkesz:0,emelt:1,kulcsrakesz:1},
+   magy:"Tégla: 15–20 cm hőszigetelés. Könnyűszerkezet: csak 4–8 cm kiegészítő, mert a szigetelés a szerkezetben van. Vasbeton: 20–25 cm a hőhíd miatt."},
+
+  {id:"M12",nev:"Tető- / zárófödém hőszigetelés",also:10000,ertek:13000,felso:18000,anyag:0.55,
+   szerk:{tegla:1.00,konnyu:0.95,vasbeton:1.00},szint:{fsz:1.00,tetoter:1.35,emelet:0.60},teto:{nyereg:1.00,lapos:1.15},
+   minoseg:false,alaprajz:true,arany:{szerkezetkesz:0,emelt:1,kulcsrakesz:1},
+   magy:"Tetőtér-beépítésnél szarufák közti szigetelés párazáróval — lényegesen drágább, mint a födémre terítve."},
+
+  {id:"M13",nev:"Belső válaszfalak",also:10000,ertek:13000,felso:18000,anyag:0.45,
+   szerk:{tegla:1.00,konnyu:0.70,vasbeton:0.95},szint:{fsz:1.00,tetoter:1.00,emelet:1.00},teto:{nyereg:1.00,lapos:1.00},
+   minoseg:false,alaprajz:true,arany:{szerkezetkesz:0,emelt:1,kulcsrakesz:1},
+   magy:"Nem teherhordó falak. Anyaga a szerkezeti rendszertől függ: falazott vagy gipszkarton."},
+
+  {id:"M14",nev:"Belső vakolat / gipszkarton, glettelés",also:18000,ertek:22000,felso:30000,anyag:0.35,
+   szerk:{tegla:1.00,konnyu:0.75,vasbeton:1.00},szint:{fsz:1.00,tetoter:1.00,emelet:1.00},teto:{nyereg:1.00,lapos:1.00},
+   minoseg:false,alaprajz:true,arany:{szerkezetkesz:0,emelt:1,kulcsrakesz:1},
+   magy:"Vakolás és glettelés. Könnyűszerkezetnél nincs vakolás, csak fugázás és glettelés."},
+
+  {id:"M15",nev:"Gépészet — fűtés",also:32000,ertek:40000,felso:60000,anyag:0.60,
+   szerk:{tegla:1.00,konnyu:0.90,vasbeton:1.00},szint:{fsz:1.00,tetoter:1.00,emelet:1.00},teto:{nyereg:1.00,lapos:1.00},
+   minoseg:true,alaprajz:false,arany:{szerkezetkesz:0,emelt:0.40,kulcsrakesz:1},
+   magy:"Alapszerelés (csövezés, padlófűtés béka) az emelt szerkezetkészben. Hőforrás és szerelvények csak kulcsrakészben."},
+
+  {id:"M16",nev:"Gépészet — víz-csatorna, szaniter",also:20000,ertek:26000,felso:34000,anyag:0.55,
+   szerk:{tegla:1.00,konnyu:1.00,vasbeton:1.00},szint:{fsz:1.00,tetoter:1.00,emelet:1.00},teto:{nyereg:1.00,lapos:1.00},
+   minoseg:true,alaprajz:false,arany:{szerkezetkesz:0,emelt:0.40,kulcsrakesz:1},
+   magy:"Alapvezetékek az emelt szerkezetkészben, szaniter és szerelvények kulcsrakészben."},
+
+  {id:"M17",nev:"Villamosság",also:24000,ertek:31000,felso:42000,anyag:0.50,
+   szerk:{tegla:1.00,konnyu:1.05,vasbeton:1.15},szint:{fsz:1.00,tetoter:1.00,emelet:1.00},teto:{nyereg:1.00,lapos:1.00},
+   minoseg:true,alaprajz:false,arany:{szerkezetkesz:0,emelt:0.40,kulcsrakesz:1},
+   magy:"Alapszerelés (védőcső, kábel, dobozok) az emeltben. Könnyűszerkezetnél és vasbetonnál előre kell tervezni, az utólagos módosítás drága."},
+
+  {id:"M18",nev:"Belső burkolatok (padló, csempe)",also:32000,ertek:40000,felso:58000,anyag:0.50,
+   szerk:{tegla:1.00,konnyu:1.00,vasbeton:1.00},szint:{fsz:1.00,tetoter:1.00,emelet:1.00},teto:{nyereg:1.00,lapos:1.00},
+   minoseg:true,alaprajz:false,arany:{szerkezetkesz:0,emelt:0,kulcsrakesz:1},
+   magy:"Aljzatkiegyenlítés, burkolat, fugázás."},
+
+  {id:"M19",nev:"Belső nyílászárók (beltéri ajtók)",also:10000,ertek:13000,felso:18000,anyag:0.75,
+   szerk:{tegla:1.00,konnyu:1.00,vasbeton:1.00},szint:{fsz:1.00,tetoter:1.00,emelet:1.00},teto:{nyereg:1.00,lapos:1.00},
+   minoseg:true,alaprajz:false,arany:{szerkezetkesz:0,emelt:0,kulcsrakesz:1},
+   magy:"A minőségi szint erre nagyon érzékeny: egy ajtó 60 000 Ft-tól 400 000 Ft-ig terjedhet."},
+
+  {id:"M20",nev:"Festés-mázolás",also:11000,ertek:14000,felso:19000,anyag:0.25,
+   szerk:{tegla:1.00,konnyu:0.95,vasbeton:1.00},szint:{fsz:1.00,tetoter:1.00,emelet:1.00},teto:{nyereg:1.00,lapos:1.00},
+   minoseg:true,alaprajz:false,arany:{szerkezetkesz:0,emelt:0,kulcsrakesz:1},
+   magy:"Alapozás, glettjavítás, festés."},
+
+  {id:"M21",nev:"Épület körüli terep, járda, terasz",also:8000,ertek:11000,felso:16000,anyag:0.45,
+   szerk:{tegla:1.00,konnyu:1.00,vasbeton:1.00},szint:{fsz:1.00,tetoter:1.00,emelet:1.00},teto:{nyereg:1.00,lapos:1.00},
+   minoseg:false,alaprajz:true,arany:{szerkezetkesz:0,emelt:0,kulcsrakesz:1},
+   magy:"A ház körüli 1–1,5 m-es sáv és a terasz. Nem teljes kertépítés."}
+];
+
+/* fix tétel: lépcső */
+const M06 = {id:"M06",nev:"Lépcső",also:600000,ertek:1100000,felso:2200000,anyag:0.50,
+  szerk:{tegla:1.00,konnyu:0.85,vasbeton:1.05},
+  magy:"Csak emeletes vagy tetőtér-beépítéses háznál. Fix tétel: egy lépcső ára nem függ a ház méretétől."};
+
+/* =========================================================================
+   VÁLASZTÁSI SZORZÓK
+   ========================================================================= */
+const REGIO = {
+  bp:     {nev:"Budapest és agglomeráció", le:"magasabb munkadíj", szorzo:1.15},
+  megye:  {nev:"Megyeszékhely",            le:"referencia",        szorzo:1.00},
+  kis:    {nev:"Kisebb város, község",     le:"alacsonyabb munkadíj",szorzo:0.92}
+};
+const SZERKEZET = {
+  tegla:    {nev:"Tégla",           le:"falazóblokk, hagyományos"},
+  konnyu:   {nev:"Könnyűszerkezet", le:"fa váz, előregyártott"},
+  vasbeton: {nev:"Vasbeton",        le:"monolit, zsaluzott"}
+};
+const SZINTSZAM = {
+  fsz:     {nev:"Földszintes",  le:"referencia"},
+  tetoter: {nev:"Tetőtér-beép.",le:"a magyar piacon a leggyakoribb"},
+  emelet:  {nev:"Emeletes",     le:"két teljes szint"}
+};
+const TETO = {
+  nyereg:{nev:"Nyeregtető", le:"hagyományos ácsszerkezet"},
+  lapos: {nev:"Lapostető",  le:"lejtésbeton, lemezszigetelés"}
+};
+const ALAPRAJZ = {
+  egyszeru:{nev:"Egyszerű", le:"téglalap, 1–2 tömeg", szorzo:0.95},
+  kozepes: {nev:"Közepes",  le:"referencia",          szorzo:1.00},
+  tagolt:  {nev:"Tagolt",   le:"sok sarok, erkély, kiugrás", szorzo:1.12}
+};
+const MINOSEG = {
+  alap:    {nev:"Alap",    le:"alapkivitelű nyílászáró, gázkazán, egyszerű burkolat", szorzo:0.75},
+  kozepes: {nev:"Közepes", le:"háromrétegű ablak, padlófűtés, jó közepes burkolat",  szorzo:1.00},
+  emelt:   {nev:"Emelt",   le:"prémium nyílászáró, hővisszanyerés, nagyformátumú burkolat", szorzo:1.45}
+};
+const SZINT = {
+  szerkezetkesz:{nev:"Szerkezetkész",       le:"M01–M09. Alapozás, falazat, födém, tető, bádogos. Nyílászáró még nincs benne."},
+  emelt:        {nev:"Emelt szerkezetkész", le:"M01–M14 és a gépészet–villany alapszerelése (a tétel 40%-a). Nyílászáró, hőszigetelés, vakolat benne."},
+  kulcsrakesz:  {nev:"Kulcsrakész",         le:"Mind a 21 munkanem. Konyhabútor, beépített bútor, kert és kerítés nélkül."}
+};
+const MOD = {
+  general:{nev:"Generálkivitelező", le:"12% vállalkozói költség és haszon, 8% tartalék", avk:12, tartalek:8},
+  sajat:  {nev:"Saját szervezés",   le:"0% vállalkozói haszon, de 12% tartalék",        avk:0,  tartalek:12}
+};
+const FUTES = {
+  gaz_rad:  {nev:"Gázkazán + radiátor",    le:"legolcsóbb gépészet",       m15:0.80, gaz:true},
+  gaz_padlo:{nev:"Gázkazán + padlófűtés",  le:"referencia",                m15:1.00, gaz:true},
+  hoszivattyu:{nev:"Hőszivattyú + padlófűtés",le:"nincs gázbekötés",       m15:1.35, gaz:false},
+  vegyes:   {nev:"Vegyes, több hőforrás",  le:"hőszivattyú + gáz vagy fa", m15:1.45, gaz:true}
+};
+const PINCE = {
+  nincs:   {nev:"Nincs",     le:"—",                       arany:0},
+  reszleges:{nev:"Részleges",le:"a földszint kb. 40%-a",   arany:0.40},
+  teljes:  {nev:"Teljes",    le:"a teljes földszint alatt",arany:1.00}
+};
+const CSATORNA = {
+  van:  {nev:"Van közcsatorna", le:"gravitációs bekötés"},
+  nincs:{nev:"Nincs",           le:"egyedi szennyvízkezelés kell"}
+};
+/* a szintszám hatása a beépített földszinti területre (pince és garázs alapja) */
+const FSZ_ARANY = {fsz:1.00, tetoter:0.60, emelet:0.50};
+const IDO_SZERKEZET = {tegla:1.00, konnyu:0.70, vasbeton:1.20};
+const IDO_SZINTSZAM = {fsz:1.00, tetoter:1.08, emelet:1.15};
+const IDO_SZINT = {szerkezetkesz:0.45, emelt:0.70, kulcsrakesz:1.00};
+
+const EXTRAK = [
+  {id:"napelem",  nev:"Napelemes rendszer",        also:400000, ertek:800000, felso:1200000},
+  {id:"szellozes",nev:"Hővisszanyerős szellőzés",  also:1200000,ertek:1850000,felso:2500000},
+  {id:"klima",    nev:"Klíma / hűtés",             also:600000, ertek:1050000,felso:1500000}
+];
+
+/* =========================================================================
+   TELEK-ÉRZÉKENY TÉTELEK  (5.2 – 5.3)
+   ========================================================================= */
+const T = [
+  {id:"T01",nev:"Vízbekötés",kat:"kozmu",also:350000,ertek:600000,felso:1200000,
+   magy:"Közműfejlesztési hozzájárulás, bekötővezeték, akna, vízmérő. A vezetéktől mért távolság és az útburkolat átvágása mozgatja."},
+  {id:"T02",nev:"Szennyvízcsatorna-bekötés",kat:"kozmu",also:300000,ertek:550000,felso:1100000,
+   felt:s=>s.csatorna==="van", magy:"Gravitációs vagy átemelős bekötés. Kizárja a T03-at."},
+  {id:"T03",nev:"Egyedi szennyvízkezelés",kat:"kozmu",also:900000,ertek:1500000,felso:3000000,
+   felt:s=>s.csatorna==="nincs", magy:"Ha nincs közcsatorna. A T02 alternatívája, nem kiegészítése."},
+  {id:"T04",nev:"Gázbekötés",kat:"kozmu",also:400000,ertek:800000,felso:1500000,
+   felt:s=>FUTES[s.futes].gaz, magy:"Csak gázt is használó fűtésnél. Tiszta hőszivattyúnál nulla."},
+  {id:"T05",nev:"Villamos hálózati csatlakozási díj",kat:"kozmu",also:100000,ertek:250000,felso:700000,kulso:true,
+   magy:"Hatósági díjszabás, teljesítmény-lépcsőnként. Konkrét projektnél az illetékes elosztói engedélyestől kell megkérni."},
+  {id:"T06",nev:"Mérőhely kiépítése",kat:"kozmu",also:150000,ertek:300000,felso:600000,
+   magy:"Mérőszekrény, tokozat, oszlop-bekötés. A csatlakozási ponttól mért távolság mozgatja."},
+  {id:"T07",nev:"Ideiglenes építési villany és víz",kat:"kozmu",also:100000,ertek:180000,felso:350000,magy:""},
+
+  {id:"T10",nev:"Tervdokumentáció (építész, statika, gépész, villamos)",kat:"tervezes",
+   also:1200000,ertek:2200000,felso:4500000,szazalek:0.045,
+   magy:"Fix díj vagy az építési költség 3–6%-a közül a nagyobb. Itt a nagyobbat számoljuk."},
+  {id:"T11",nev:"Talajmechanikai szakvélemény",kat:"tervezes",also:150000,ertek:250000,felso:500000,
+   magy:"Rossz talaj esetén ez menti meg a projektet. Nem hagyható ki a becslésből."},
+  {id:"T12",nev:"Geodéziai felmérés, épületkitűzés",kat:"tervezes",also:80000,ertek:160000,felso:350000,magy:""},
+  {id:"T13",nev:"Engedélyezési / bejelentési eljárás",kat:"hatosagi",also:0,ertek:50000,felso:200000,kulso:true,
+   magy:"Egyszerű bejelentés 300 m² alatt vagy építési engedély — eltérő. Jogszabályfüggő."},
+  {id:"T14",nev:"Energetikai tanúsítvány",kat:"hatosagi",also:30000,ertek:55000,felso:100000,
+   magy:"Használatbavételhez kötelező."},
+  {id:"T15",nev:"Felelős műszaki vezető",kat:"tervezes",also:300000,ertek:600000,felso:1200000,szazalek:0.0075,
+   magy:"Fix díj vagy a kivitelezési költség 0,5–1%-a közül a nagyobb."},
+  {id:"T16",nev:"Műszaki ellenőr",kat:"tervezes",also:400000,ertek:800000,felso:1800000,szazalek:0.0125,
+   magy:"Opcionális, de erősen ajánlott. Fix díj vagy a kivitelezési költség 1–1,5%-a közül a nagyobb."},
+  {id:"T17",nev:"E-építési napló, tulajdoni lap, egyéb",kat:"hatosagi",also:30000,ertek:60000,felso:120000,magy:""},
+  {id:"T18",nev:"Használatbavételi eljárás",kat:"hatosagi",also:0,ertek:40000,felso:150000,kulso:true,
+   magy:"Jogszabályfüggő."}
+];
+
+const KIZARASOK = [
+  ["Telek","A telek vételára, illetéke, ügyvédi díj."],
+  ["Rendkívüli talajviszony","Cölöpözés, talajcsere, talajvízszint-süllyesztés, régészeti feltárás, lőszermentesítés."],
+  ["Terep","Támfal, nagy tereprendezés, feltöltés, lejtős telek többletköltsége."],
+  ["Megközelítés","Útcsatlakozás, kapubehajtó, közterületi burkolatbontás és helyreállítás."],
+  ["Kert és kerítés","Kerítés, kapu, kertépítés, öntözés, medence, kültéri térburkolat a ház körüli sávon túl."],
+  ["Berendezés","Konyhabútor, beépített szekrény, bútor, függöny, háztartási gép."],
+  ["Melléképület","Különálló garázs, tároló, kerti építmény."]
+];
+
+/* =========================================================================
+   ÁLLAPOT
+   ========================================================================= */
+const S = {
+  alapterulet:120, szintszam:"fsz", regio:"megye",
+  szerkezet:"tegla", tetoforma:"nyereg", alaprajz:"kozepes", pince:"nincs",
+  kivitelezesiSzint:"kulcsrakesz", mod:"general",
+  futes:"gaz_padlo", minoseg:"kozepes",
+  garazs:0, terasz:0, napelem:false, szellozes:false, klima:false,
+  csatorna:"van", csatornaErintve:false,
+  afamod:"brutto"
+};
+
+/* =========================================================================
+   SZÁMÍTÁS  (8. fejezet pipeline-ja, pontosan ebben a sorrendben)
+   ========================================================================= */
+function szamit(s){
+  const A = s.alapterulet;
+  const regioSz = REGIO[s.regio].szorzo;
+  const modK = MOD[s.mod];
+  const tetelek = [];
+  let kozvetlen = 0;
+
+  // 1. alapterület-arányos munkanemek
+  for(const m of M){
+    const szintArany = m.arany[s.kivitelezesiSzint];
+    const regioTag = m.anyag + (1 - m.anyag) * regioSz;
+    const fajlagos =
+      m.ertek
+      * m.szerk[s.szerkezet]
+      * m.szint[s.szintszam]
+      * m.teto[s.tetoforma]
+      * (m.alaprajz ? ALAPRAJZ[s.alaprajz].szorzo : 1)
+      * (m.minoseg ? MINOSEG[s.minoseg].szorzo : 1)
+      * (m.id === "M15" ? FUTES[s.futes].m15 : 1)
+      * regioTag
+      * szintArany;
+    const osszeg = fajlagos * A;
+    kozvetlen += osszeg;
+    tetelek.push({id:m.id, nev:m.nev, magy:m.magy, fajlagos, osszeg,
+      aktiv:szintArany > 0, egyseg:"Ft/m²", szintArany});
+  }
+
+  // 2. fix építési tételek
+  const fix = [];
+  const regioFix = f => f.anyag + (1 - f.anyag) * regioSz;
+
+  if(s.szintszam !== "fsz"){
+    const o = M06.ertek * M06.szerk[s.szerkezet] * regioFix(M06);
+    fix.push({id:"M06", nev:M06.nev, magy:M06.magy, osszeg:o, egyseg:"fix"});
+  }
+  const fszTerulet = A * FSZ_ARANY[s.szintszam];
+  const pinceTerulet = fszTerulet * PINCE[s.pince].arany;
+  if(pinceTerulet > 0){
+    fix.push({id:"P01", nev:"Pinceszint", egyseg:"fix",
+      magy:`${Math.round(pinceTerulet)} m² pincealapterület, ${fmt(G.pince_fajlagos)} Ft/m². A ház legdrágább és legbizonytalanabb m²-e.`,
+      osszeg: pinceTerulet * G.pince_fajlagos});
+  }
+  if(s.garazs > 0) fix.push({id:"E01", nev:"Beépített garázs", egyseg:"fix",
+    magy:`${s.garazs} m², ${fmt(G.garazs_fajlagos)} Ft/m².`, osszeg:s.garazs * G.garazs_fajlagos});
+  if(s.terasz > 0) fix.push({id:"E02", nev:"Fedett terasz", egyseg:"fix",
+    magy:`${s.terasz} m², ${fmt(G.terasz_fajlagos)} Ft/m².`, osszeg:s.terasz * G.terasz_fajlagos});
+  for(const e of EXTRAK){
+    if(s[e.id]) fix.push({id:"E_"+e.id, nev:e.nev, egyseg:"fix",
+      magy:`Sáv: ${fmt(e.also)} – ${fmt(e.felso)} Ft.`, osszeg:e.ertek});
+  }
+  for(const f of fix) kozvetlen += f.osszeg;
+
+  // 3–5. ráépülő kalkuláció, csak a közvetlen költségre
+  const avk = kozvetlen * modK.avk / 100;
+  const tartalek = (kozvetlen + avk) * modK.tartalek / 100;
+  const epitesiNetto = kozvetlen + avk + tartalek;
+
+  // 6. telek-érzékeny tételek — ÁVK nélkül
+  const telekTetelek = [];
+  let telekOsszeg = 0;
+  for(const t of T){
+    const aktiv = t.felt ? t.felt(s) : true;
+    let ertek = t.ertek;
+    let szamitott = false;
+    if(t.szazalek){
+      const sz = epitesiNetto * t.szazalek;
+      if(sz > ertek){ ertek = sz; szamitott = true; }
+    }
+    telekTetelek.push({...t, aktiv, ertek, szamitott});
+    if(aktiv) telekOsszeg += ertek;
+  }
+
+  // 7–9.
+  const teljesNetto = epitesiNetto + telekOsszeg;
+  const afa = teljesNetto * G.afa_kulcs / 100;
+  const teljesBrutto = teljesNetto + afa;
+  const alap = s.afamod === "brutto" ? teljesBrutto : teljesNetto;
+
+  const ido = G.alapido_honap
+    * IDO_SZERKEZET[s.szerkezet]
+    * IDO_SZINTSZAM[s.szintszam]
+    * IDO_SZINT[s.kivitelezesiSzint]
+    * Math.pow(A / 120, 0.4);
+
+  return {
+    tetelek, fix, telekTetelek,
+    kozvetlen, avk, tartalek, epitesiNetto, telekOsszeg, teljesNetto, afa, teljesBrutto,
+    megjelenitett: alap,
+    also: alap * G.savszelesseg_also,
+    felso: alap * G.savszelesseg_felso,
+    fajlagos: alap / A,
+    telekMegjelenitett: telekOsszeg * (s.afamod === "brutto" ? 1 + G.afa_kulcs/100 : 1),
+    epitesMegjelenitett: epitesiNetto * (s.afamod === "brutto" ? 1 + G.afa_kulcs/100 : 1),
+    ido, idoAlso: ido * G.ido_sav_also, idoFelso: ido * G.ido_sav_felso,
+    fszTerulet, pinceTerulet
+  };
+}
+
+/* =========================================================================
+   FORMÁZÁS
+   ========================================================================= */
+const NF = new Intl.NumberFormat("hu-HU");
+const fmt = n => NF.format(Math.round(n));
+function millio(n){
+  const m = n / 1e6;
+  if(m >= 100) return NF.format(Math.round(m)) + " M";
+  return NF.format(Math.round(m * 10) / 10) + " M";
+}
+const honap = n => (Math.round(n * 10) / 10).toString().replace(".", ",");
+
+/* =========================================================================
+   VEZÉRLŐK FELÉPÍTÉSE
+   ========================================================================= */
+function radiok(hova, nev, opciok, allapotKulcs){
+  const el = document.getElementById(hova);
+  el.innerHTML = "";
+  for(const [kulcs, o] of Object.entries(opciok)){
+    const l = document.createElement("label");
+    l.className = "opcio";
+    l.innerHTML =
+      `<input type="radio" name="${nev}" value="${kulcs}" ${S[allapotKulcs]===kulcs?"checked":""}>
+       <span class="cim">${o.nev}</span>${o.le && o.le!=="—" ? `<span class="le">${o.le}</span>` : ""}`;
+    l.querySelector("input").addEventListener("change", () => {
+      S[allapotKulcs] = kulcs;
+      if(allapotKulcs === "csatorna") S.csatornaErintve = true;
+      frissit();
+    });
+    el.appendChild(l);
+  }
+}
+
+radiok("i-szintszam","szintszam",SZINTSZAM,"szintszam");
+radiok("i-regio","regio",REGIO,"regio");
+radiok("i-szerkezet","szerkezet",SZERKEZET,"szerkezet");
+radiok("i-tetoforma","tetoforma",TETO,"tetoforma");
+radiok("i-alaprajz","alaprajz",ALAPRAJZ,"alaprajz");
+radiok("i-pince","pince",PINCE,"pince");
+radiok("i-szint","szint",SZINT,"kivitelezesiSzint");
+radiok("i-mod","mod",MOD,"mod");
+radiok("i-futes","futes",FUTES,"futes");
+radiok("i-minoseg","minoseg",MINOSEG,"minoseg");
+radiok("i-csatorna","csatorna",CSATORNA,"csatorna");
+
+// extrák kapcsolói
+{
+  const el = document.getElementById("i-extrak");
+  for(const e of EXTRAK){
+    const l = document.createElement("label");
+    l.className = "kapcsolo";
+    l.innerHTML = `<input type="checkbox"><span class="cim">${e.nev}</span>
+      <span class="ar">+${fmt(e.ertek)} Ft</span>`;
+    l.querySelector("input").addEventListener("change", ev => { S[e.id] = ev.target.checked; frissit(); });
+    el.appendChild(l);
+  }
+}
+
+function csuszka(id, kiId, kulcs){
+  const i = document.getElementById(id), k = document.getElementById(kiId);
+  i.addEventListener("input", () => { S[kulcs] = +i.value; k.textContent = i.value; frissit(); });
+}
+csuszka("i-terulet","ki-terulet","alapterulet");
+csuszka("i-garazs","ki-garazs","garazs");
+csuszka("i-terasz","ki-terasz","terasz");
+
+document.querySelectorAll('input[name=afamod]').forEach(r =>
+  r.addEventListener("change", () => { S.afamod = r.value; frissit(); }));
+
+document.getElementById("g-nyomtat").addEventListener("click", () => window.print());
+window.addEventListener("beforeprint", () =>
+  document.querySelectorAll("details").forEach(d => d.open = true));
+
+document.getElementById("i-datum").valueAsDate = new Date();
+["i-projekt","i-keszito","i-datum"].forEach(id =>
+  document.getElementById(id).addEventListener("input", frissit));
+
+/* =========================================================================
+   MEGJELENÍTÉS
+   ========================================================================= */
+function frissit(){
+  // tetőtér + lapostető nem értelmes kombináció
+  const laposRadio = document.querySelector('input[name=tetoforma][value=lapos]');
+  const tiltott = S.szintszam === "tetoter";
+  laposRadio.disabled = tiltott;
+  if(tiltott && S.tetoforma === "lapos"){
+    S.tetoforma = "nyereg";
+    document.querySelector('input[name=tetoforma][value=nyereg]').checked = true;
+  }
+  const e = szamit(S);
+
+  if(tiltott){
+    document.getElementById("teto-sugo").textContent =
+      "Tetőtér-beépítésnél a lapostető nem választható: nincs beépíthető tetőtér lapostető alatt.";
+  } else {
+    const masik = S.tetoforma === "nyereg" ? "lapos" : "nyereg";
+    const d = (szamit({...S, tetoforma:masik}).megjelenitett / e.megjelenitett - 1) * 100;
+    document.getElementById("teto-sugo").textContent =
+      `A ${TETO[masik].nev.toLowerCase()} ennél a háznál ${Math.abs(d) < 1.5 ? "nagyságrendileg semleges" :
+        (d > 0 ? "kb. " + d.toFixed(0) + "%-kal drágább" : "kb. " + Math.abs(d).toFixed(0) + "%-kal olcsóbb")}. `
+      + "A valódi különbség inkább kockázati: a lapostető a kivitelezési hibára sokkal érzékenyebb.";
+  }
+  const brutto = S.afamod === "brutto";
+
+  // élő panel
+  document.getElementById("ki-afamod").textContent = brutto ? "bruttó" : "nettó";
+  document.getElementById("ki-afamod2").textContent = brutto ? "bruttó" : "nettó";
+  document.getElementById("ki-fo").textContent = millio(e.megjelenitett);
+  document.getElementById("ki-fo2").textContent = millio(e.megjelenitett);
+  document.getElementById("ki-also").textContent = millio(e.also);
+  document.getElementById("ki-kozep").textContent = millio(e.megjelenitett);
+  document.getElementById("ki-felso").textContent = millio(e.felso);
+  document.getElementById("ki-sav2").textContent = millio(e.also) + " – " + millio(e.felso) + " Ft";
+  // a számított érték helye a sávon belül: (1-0,80)/(1,25-0,80)
+  document.getElementById("ki-jel").style.setProperty("--poz",
+    ((1 - G.savszelesseg_also) / (G.savszelesseg_felso - G.savszelesseg_also) * 100).toFixed(1));
+
+  document.getElementById("ki-fajlagos").textContent = fmt(e.fajlagos);
+  document.getElementById("ki-ido").textContent = honap(e.ido) + " hó";
+  document.getElementById("ki-ido-sav").textContent =
+    honap(e.idoAlso) + "–" + honap(e.idoFelso) + " hó, +2–4 hó engedélyezés";
+  document.getElementById("ki-telek").textContent = millio(e.telekMegjelenitett);
+  document.getElementById("ki-telek-szaz").textContent =
+    Math.round(e.telekMegjelenitett / e.megjelenitett * 100) + "% — a legbizonytalanabb blokk";
+  document.getElementById("ki-epites").textContent = millio(e.epitesMegjelenitett);
+  document.getElementById("ki-epites-szaz").textContent =
+    Math.round(e.epitesMegjelenitett / e.megjelenitett * 100) + "% — haszonnal és tartalékkal";
+
+  rajzolMegoszlas(e);
+  rajzolSzintek(e);
+  rajzolSzerkezetek(e);
+  rajzolUtem(e);
+  rajzolTetelek(e);
+  rajzolFeltetelezesek(e);
+}
+
+/* ---- 01 költségmegoszlás ---- */
+function rajzolMegoszlas(e){
+  const sorok = [...e.tetelek.filter(t => t.osszeg > 0), ...e.fix]
+    .map(t => ({id:t.id, nev:t.nev, osszeg:t.osszeg}))
+    .sort((a,b) => b.osszeg - a.osszeg);
+  const max = sorok.length ? sorok[0].osszeg : 1;
+  const ossz = sorok.reduce((a,b) => a + b.osszeg, 0);
+  document.getElementById("r-megoszlas").innerHTML = sorok.map(t => `
+    <div class="oszlop-sor">
+      <span class="kod">${t.id}</span>
+      <span class="nev-sav"><span class="nm">${t.nev}</span>
+        <span class="rud"><i style="width:${(t.osszeg/max*100).toFixed(1)}%"></i></span></span>
+      <span class="osszeg">${fmt(t.osszeg)}</span>
+      <span class="szaz">${(t.osszeg/ossz*100).toFixed(1)}%</span>
+    </div>`).join("") +
+    `<p class="sugo" style="margin-top:14px">Összesen ${fmt(ossz)} Ft közvetlen építési költség (nettó, vállalkozói haszon és tartalék nélkül).</p>`;
+}
+
+/* ---- 02 készültségi szintek ---- */
+function rajzolSzintek(e){
+  document.getElementById("r-szintek").innerHTML = Object.entries(SZINT).map(([k,o]) => {
+    const r = szamit({...S, kivitelezesiSzint:k});
+    const aktiv = k === S.kivitelezesiSzint;
+    const kul = r.megjelenitett - e.megjelenitett;
+    return `<div class="hasab ${aktiv?"aktiv":""}">
+      ${aktiv ? '<span class="jelzo">a te választásod</span>' : ""}
+      <h3>${o.nev}</h3>
+      <div class="fo">${millio(r.megjelenitett)} Ft</div>
+      <div class="alsor">${fmt(r.fajlagos)} Ft/m² · ${honap(r.ido)} hó</div>
+      <div class="kul">${aktiv ? "referencia" :
+        (kul>0 ? '<b class="negativ">+'+millio(kul)+' Ft</b>' : '<b class="pozitiv">'+millio(kul)+' Ft</b>')}</div>
+      <p class="sugo" style="margin-top:9px">${o.le}</p>
+    </div>`;
+  }).join("");
+}
+
+/* ---- 03 szerkezeti rendszerek ---- */
+function rajzolSzerkezetek(e){
+  const eredmenyek = Object.entries(SZERKEZET).map(([k,o]) => ({k, o, r:szamit({...S, szerkezet:k})}));
+  document.getElementById("r-szerkezetek").innerHTML = eredmenyek.map(({k,o,r}) => {
+    const aktiv = k === S.szerkezet;
+    const kul = r.megjelenitett - e.megjelenitett;
+    const idoKul = r.ido - e.ido;
+    return `<div class="hasab ${aktiv?"aktiv":""}">
+      ${aktiv ? '<span class="jelzo">a te választásod</span>' : ""}
+      <h3>${o.nev}</h3>
+      <div class="fo">${millio(r.megjelenitett)} Ft</div>
+      <div class="alsor">${fmt(r.fajlagos)} Ft/m² · ${honap(r.ido)} hó</div>
+      <div class="kul">${aktiv ? "referencia" :
+        `ár: <b class="${kul>0?"negativ":"pozitiv"}">${kul>0?"+":""}${millio(kul)} Ft</b> ·
+         idő: <b class="${idoKul>0?"negativ":"pozitiv"}">${idoKul>0?"+":""}${honap(idoKul)} hó</b>`}</div>
+      <p class="sugo" style="margin-top:9px">${o.le}</p>
+    </div>`;
+  }).join("");
+
+  const tegla = eredmenyek.find(x=>x.k==="tegla").r;
+  const konnyu = eredmenyek.find(x=>x.k==="konnyu").r;
+  const arKul = (1 - konnyu.megjelenitett / tegla.megjelenitett) * 100;
+  const idoKul = (1 - konnyu.ido / tegla.ido) * 100;
+  document.getElementById("r-szerkezet-megj").innerHTML =
+    `<b>Ez a modell legérdekesebb eredménye.</b> A közhiedelemmel szemben a könnyűszerkezet ennél a
+     háznál csak <b>${arKul.toFixed(0)}%-kal olcsóbb</b>, viszont <b>${idoKul.toFixed(0)}%-kal gyorsabb</b>.
+     A valódi különbség tehát nem az árban van, hanem az időben — és a korábbi beköltözés
+     megtakarított albérletben vagy hitelkamatban is pénzt ér.`;
+}
+
+/* ---- 04 pénzigény időben ---- */
+function rajzolUtem(e){
+  const idx = id => e.tetelek.find(t => t.id === id)?.osszeg || 0;
+  const fixOssz = e.fix.reduce((a,b) => a + b.osszeg, 0);
+  const f1 = ["M01","M02","M03","M04","M05","M07","M08","M09"].reduce((a,b)=>a+idx(b),0) + fixOssz * 0.6;
+  const gep = idx("M15") + idx("M16") + idx("M17");
+  const f2 = ["M10","M11","M12","M13","M14"].reduce((a,b)=>a+idx(b),0) + gep * 0.4 + fixOssz * 0.2;
+  const f3 = ["M18","M19","M20","M21"].reduce((a,b)=>a+idx(b),0) + gep * 0.6 + fixOssz * 0.2;
+  const ossz = f1 + f2 + f3 || 1;
+  const p = x => (x / ossz * 100);
+  document.getElementById("r-utem").innerHTML =
+    [["f1",f1],["f2",f2],["f3",f3]].map(([c,v]) =>
+      p(v) < 1 ? "" : `<div class="${c}" style="width:${p(v)}%">${p(v).toFixed(0)}%</div>`).join("");
+  const h = e.ido / 3;
+  document.getElementById("r-utem-cim").innerHTML = `
+    <span>Alapozástól tetőig<br><b class="num">${fmt(f1)} Ft</b> · 0–${honap(h)} hó</span>
+    <span>Nyílászáró, szigetelés, alapszerelés<br><b class="num">${fmt(f2)} Ft</b> · ${honap(h)}–${honap(2*h)} hó</span>
+    <span>Befejező munkák<br><b class="num">${fmt(f3)} Ft</b> · ${honap(2*h)}–${honap(e.ido)} hó</span>`;
+  document.getElementById("r-utem-megj").textContent =
+    "A tervezési és hatósági díjak (kb. " + fmt(e.telekTetelek.filter(t=>t.aktiv && t.kat!=="kozmu").reduce((a,b)=>a+b.ertek,0)) +
+    " Ft) az építkezés megkezdése előtt merülnek fel, a közműbekötések nagy része pedig a szerkezetépítés alatt. Ezek a fenti sávban nincsenek benne.";
+}
+
+/* ---- 05 tételes lista ---- */
+function csoportBlokk(cim, sorok, ossz, teljes, nyitva){
+  return `<details class="csoport" ${nyitva?"open":""}>
+    <summary><span class="nyil">›</span><span class="cs-nev">${cim}</span>
+      <span class="cs-osszeg">${fmt(ossz)} Ft</span>
+      <span class="cs-szaz">${teljes ? (ossz/teljes*100).toFixed(0)+"%" : ""}</span></summary>
+    <table class="tabla">
+      <tr><th style="width:44px">ID</th><th>Munkanem</th><th style="text-align:right">Fajlagos</th>
+          <th style="text-align:right">Összeg</th><th style="width:96px">Forrás</th></tr>
+      ${sorok}
+    </table></details>`;
+}
+
+function rajzolTetelek(e){
+  const sor = t => `<tr class="${t.aktiv===false?"kikapcsolt":""}">
+    <td class="kod">${t.id}</td>
+    <td>${t.nev}${t.magy?`<div class="magy">${t.magy}</div>`:""}</td>
+    <td class="r">${t.egyseg==="fix" ? "fix tétel" : fmt(t.fajlagos)+" Ft/m²"}</td>
+    <td class="r">${t.aktiv===false ? "—" : fmt(t.osszeg ?? t.ertek)+" Ft"}</td>
+    <td>${t.csip}</td></tr>`;
+
+  const szintCsoportok = [
+    {cim:"Szerkezetkész munkák", ids:["M01","M02","M03","M04","M05","M07","M08","M09"]},
+    {cim:"Emelt szerkezetkész munkák", ids:["M10","M11","M12","M13","M14","M15","M16","M17"]},
+    {cim:"Befejező munkák", ids:["M18","M19","M20","M21"]}
+  ];
+  const teljesEpites = e.kozvetlen;
+  let html = "";
+
+  for(const cs of szintCsoportok){
+    const t = e.tetelek.filter(x => cs.ids.includes(x.id));
+    const ossz = t.reduce((a,b) => a + b.osszeg, 0);
+    html += csoportBlokk(cs.cim,
+      t.map(x => sor({...x, aktiv:x.osszeg>0,
+        csip:x.osszeg>0 ? '<span class="csip szamitott">számított</span>'
+                        : '<span class="csip kizart">szint kikapcs.</span>'})).join(""),
+      ossz, teljesEpites, false);
+  }
+
+  if(e.fix.length){
+    const ossz = e.fix.reduce((a,b) => a + b.osszeg, 0);
+    html += csoportBlokk("Fix építési tételek és extrák",
+      e.fix.map(x => sor({...x, aktiv:true, csip:'<span class="csip atlag">irányár</span>'})).join(""),
+      ossz, teljesEpites, false);
+  }
+
+  // ráépülő kalkuláció
+  html += `<details class="csoport">
+    <summary><span class="nyil">›</span><span class="cs-nev">Ráépülő kalkuláció és ÁFA</span>
+      <span class="cs-osszeg">${fmt(e.teljesBrutto - e.kozvetlen - e.telekOsszeg)} Ft</span>
+      <span class="cs-szaz"></span></summary>
+    <table class="tabla">
+      <tr><th>Tétel</th><th style="text-align:right">Alap</th><th style="text-align:right">Összeg</th></tr>
+      <tr><td>Közvetlen építési költség</td><td class="r">—</td><td class="r">${fmt(e.kozvetlen)} Ft</td></tr>
+      <tr><td>Általános vállalkozói költség és haszon<div class="magy">${MOD[S.mod].nev}. Csak a közvetlen költségre.</div></td>
+          <td class="r">${MOD[S.mod].avk}%</td><td class="r">${fmt(e.avk)} Ft</td></tr>
+      <tr><td>Kockázati tartalék<div class="magy">Tervdokumentáció birtokában 5%-ra csökkenthető.</div></td>
+          <td class="r">${MOD[S.mod].tartalek}%</td><td class="r">${fmt(e.tartalek)} Ft</td></tr>
+      <tr><td><b>Építési költség, nettó</b></td><td class="r">—</td><td class="r"><b>${fmt(e.epitesiNetto)} Ft</b></td></tr>
+      <tr><td>Telek-érzékeny tételek<div class="magy">Nem kerül rá vállalkozói haszon: ezeket jellemzően a megrendelő fizeti közvetlenül.</div></td>
+          <td class="r">—</td><td class="r">${fmt(e.telekOsszeg)} Ft</td></tr>
+      <tr><td><b>Teljes nettó</b></td><td class="r">—</td><td class="r"><b>${fmt(e.teljesNetto)} Ft</b></td></tr>
+      <tr><td>ÁFA<div class="magy">${G.afa_hatalyossag}. Egyes hatósági díjak nem ÁFA-kötelesek, ezért ez a sor néhány tized százalékkal felfelé torzít.</div></td>
+          <td class="r">${G.afa_kulcs}%</td><td class="r">${fmt(e.afa)} Ft</td></tr>
+      <tr><td><b>Teljes bruttó</b></td><td class="r">—</td><td class="r"><b>${fmt(e.teljesBrutto)} Ft</b></td></tr>
+    </table></details>`;
+
+  // telek-érzékeny blokk
+  const telekSorok = e.telekTetelek.map(t => {
+    let csip = '<span class="csip atlag">országos átlag</span>';
+    if(t.szamitott) csip = '<span class="csip szamitott">%-ból számítva</span>';
+    if(!t.aktiv) csip = '<span class="csip kizart">nem aktív</span>';
+    if(t.aktiv && (t.id==="T02"||t.id==="T03") && S.csatornaErintve)
+      csip = '<span class="csip bemenet">bemenetből</span>';
+    return `<tr class="${t.aktiv?"":"kikapcsolt"}">
+      <td class="kod">${t.id}</td>
+      <td>${t.nev}${t.kulso?' <span class="csip atlag">külső díjszabás</span>':""}
+        ${t.magy?`<div class="magy">${t.magy}</div>`:""}</td>
+      <td class="r">${fmt(t.also)} – ${fmt(t.felso)}</td>
+      <td class="r">${t.aktiv ? fmt(t.ertek)+" Ft" : "—"}</td>
+      <td>${csip}</td></tr>`;
+  }).join("");
+  html += `<details class="csoport">
+    <summary><span class="nyil">›</span><span class="cs-nev">Telek-érzékeny tételek — ma országos átlaggal</span>
+      <span class="cs-osszeg">${fmt(e.telekOsszeg)} Ft</span>
+      <span class="cs-szaz">${(e.telekOsszeg/e.teljesNetto*100).toFixed(0)}%</span></summary>
+    <table class="tabla">
+      <tr><th style="width:44px">ID</th><th>Tétel</th><th style="text-align:right">Sáv</th>
+          <th style="text-align:right">Számolt</th><th style="width:110px">Forrás</th></tr>
+      ${telekSorok}
+    </table>
+    <p class="sugo" style="padding:0 16px 16px">Ez a blokk a becslés legbizonytalanabb része, és pont az,
+      amit a legtöbb magánépíttető kifelejt a saját számításából. Konkrét telek adataival ezek a sorok
+      egyenként felülírhatók lesznek.</p>
+  </details>`;
+
+  document.getElementById("r-tetelek").innerHTML = html;
+}
+
+/* ---- 06 feltételezések ---- */
+function rajzolFeltetelezesek(e){
+  const par = (a,b) => `<div class="par"><span>${a}</span><span>${b}</span></div>`;
+  const bemenetek = `<div class="parok">
+    ${par("Hasznos alapterület", S.alapterulet + " m²")}
+    ${par("Szintszám", SZINTSZAM[S.szintszam].nev)}
+    ${par("Régió", REGIO[S.regio].nev)}
+    ${par("Szerkezeti rendszer", SZERKEZET[S.szerkezet].nev)}
+    ${par("Tetőforma", TETO[S.tetoforma].nev)}
+    ${par("Alaprajzi bonyolultság", ALAPRAJZ[S.alaprajz].nev)}
+    ${par("Pinceszint", PINCE[S.pince].nev + (e.pinceTerulet ? ` (${Math.round(e.pinceTerulet)} m²)` : ""))}
+    ${par("Kivitelezési szint", SZINT[S.kivitelezesiSzint].nev)}
+    ${par("Kivitelezés módja", MOD[S.mod].nev)}
+    ${par("Fűtési rendszer", FUTES[S.futes].nev)}
+    ${par("Belső minőségi szint", MINOSEG[S.minoseg].nev)}
+    ${par("Beépített garázs", S.garazs ? S.garazs + " m²" : "nincs")}
+    ${par("Fedett terasz", S.terasz ? S.terasz + " m²" : "nincs")}
+    ${par("Napelem / szellőzés / klíma", [S.napelem&&"napelem",S.szellozes&&"szellőzés",S.klima&&"klíma"].filter(Boolean).join(", ") || "nincs")}
+    ${par("Közcsatorna", CSATORNA[S.csatorna].nev)}
+  </div>`;
+
+  const szorzok = `<div class="parok">
+    ${par("Szerkezeti rendszer", "munkanemenként eltérő, 0,55–1,35")}
+    ${par("Szintszám", "munkanemenként eltérő, 0,60–1,65")}
+    ${par("Tetőforma", "munkanemenként eltérő, 0,45–1,30")}
+    ${par("Alaprajzi bonyolultság", ALAPRAJZ[S.alaprajz].szorzo.toFixed(2).replace(".",","))}
+    ${par("Minőségi szint", MINOSEG[S.minoseg].szorzo.toFixed(2).replace(".",","))}
+    ${par("Régió (munkadíj-hányadra)", REGIO[S.regio].szorzo.toFixed(2).replace(".",","))}
+    ${par("Fűtés (M15 tételre)", FUTES[S.futes].m15.toFixed(2).replace(".",","))}
+    ${par("Vállalkozói költség és haszon", MOD[S.mod].avk + "%")}
+    ${par("Kockázati tartalék", MOD[S.mod].tartalek + "%")}
+  </div>`;
+
+  const sorok = [
+    ["A becslés alapja","Generikus típusház, konkrét tervdokumentáció és konkrét telek nélkül. <b>Nem ajánlat, nem költségvetés, nem tervezői aláírással hitelesített érték.</b> Döntéstámogató becslés."],
+    ["Bemeneti paraméterek", bemenetek],
+    ["Alkalmazott szorzók", szorzok],
+    ["Árszínvonal", `A fajlagos árak ${G.arszinvonal_datum} szerinti tapasztalati nagyságrendi becslések. Nem valós ajánlatokból származnak, saját tapasztalati adattal felülírandók.`],
+    ["ÁFA", `A számítás ${G.afa_kulcs}%-os kulccsal készült (${G.afa_hatalyossag}). Az új lakóingatlanra vonatkozó ÁFA-szabályozás és a visszatérítési támogatás jogszabályfüggő és időszakonként változik — az aktuális állapotot ellenőrizni kell.`],
+    ["Pontossági sáv", `±20–25%. Az alsó becslés a számított érték ${G.savszelesseg_also.toFixed(2).replace(".",",")}-szerese, a felső ${G.savszelesseg_felso.toFixed(2).replace(".",",")}-szerese. Tervdokumentáció birtokában ±10–12%-ra szűkíthető.`],
+    ["Kivitelezési idő", `${honap(e.ido)} hónap, sáv ${honap(e.idoAlso)}–${honap(e.idoFelso)} hónap. Nem tartalmazza az engedélyezési vagy bejelentési eljárást (jellemzően +2–4 hónap) és a közműbekötések átfutását.`],
+    ["Nyitott pontok", "Az anyag- és munkadíj-arányok, a tetőtér-beépítés szorzói és a pince fajlagos ára még saját becslések. A villamos csatlakozási díj és az engedélyezési díjak hatósági díjszabástól függenek, ezek külön, dátumozva frissítendők."]
+  ];
+  document.getElementById("r-feltetelezesek").innerHTML =
+    sorok.map(([a,b]) => `<tr><th>${a}</th><td>${b}</td></tr>`).join("");
+
+  document.getElementById("ki-arszinvonal").textContent = G.arszinvonal_datum;
+  document.getElementById("ki-tetelszam").textContent =
+    "21 munkanemből 0 mögött áll valós ajánlati adat";
+}
+
+document.getElementById("r-kizarasok").innerHTML =
+  KIZARASOK.map(([c,t]) => `<div><h3>${c}</h3><p>${t}</p></div>`).join("");
+
+frissit();
+</script>
+</body>
+</html>
